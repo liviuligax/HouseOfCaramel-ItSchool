@@ -1,0 +1,13 @@
+HOUSE OF CARMEL — BON FINAL
+Comandă ID,1
+Client,client1
+Data,2025-08-15 16:31:59
+
+Produs,Cant,PU fără TVA,Total linie (fără TVA)
+Brioșă ciocolată,1,8.00,8.00
+Cafea Classic Espresso,1,8.00,8.00
+
+Subtotal,16.00
+TVA,3.36
+TOTAL (cu TVA),19.36
+Status,finalizata

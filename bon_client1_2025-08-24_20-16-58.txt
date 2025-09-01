@@ -1,0 +1,12 @@
+🏠 HOUSE OF CARMEL – BON
+Client: client1
+Data: 2025-08-24 20:16:58
+
+Produse (PU fără TVA):
+- Popcorn sărat x 1 = 5.00 RON
+- Cafea Caramel Macchiato x 1 = 16.00 RON
+- Popcorn Crackin’ Caramel Pop x 1 = 14.00 RON
+
+Subtotal: 35.00 RON
+TVA (21%): 7.35 RON
+TOTAL cu TVA: 42.35 RON

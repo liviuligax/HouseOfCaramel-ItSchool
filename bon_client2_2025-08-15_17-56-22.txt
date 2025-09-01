@@ -1,0 +1,13 @@
+🏠 HOUSE OF CARMEL – BON
+Client: client2
+Data: 2025-08-15 17:56:22
+
+Produse (PU fără TVA):
+- Brioșă ciocolată x 1 = 8.00 RON
+- Cafea Vanilla-Caramel Latte x 1 = 17.00 RON
+- Popcorn Crackin’ Caramel Pop x 1 = 14.00 RON
+- Croissant cu Cremă de Ciocolată x 1 = 12.00 RON
+
+Subtotal: 51.00 RON
+TVA (21%): 10.71 RON
+TOTAL cu TVA: 61.71 RON
