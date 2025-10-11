@@ -11,7 +11,7 @@ from app.theme import apply_caramel, soft_background, PALETTE as THEME  # 🔗 t
 TVA_RATE = 0.21
 
 
-# ---------- RAPORT din DB (NU din CSV) ----------
+# ---------- RAPORT din DB ----------
 def _read_aggregated_report():
     """
     Agregă din DB:
@@ -85,7 +85,7 @@ def delete_client_account(username, listbox):
 
 
 # ---------- UI ----------
-# primește parent și creează Toplevel; NU folosim Tk și NU rulăm mainloop aici.
+# primește parent și creează Toplevel;
 def open_admin_panel(current_user, parent=None):
     root = tk.Toplevel(parent) if parent else tk.Toplevel()
     root.title(f"🛠 Admin Panel - House of Carmel (logat: {current_user})")

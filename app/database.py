@@ -5,18 +5,32 @@ from typing import Optional, List, Dict, Any
 
 DB_PATH = "products.db"
 
-# ---------- Conexiune ----------
+# ------------------------------------------------------------
+# Conexiune
+# ------------------------------------------------------------
 def connect():
+    """
+    - Activez FK ca să respect relațiile când șterg/actualizez.
+    """
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
-# ---------- Inițializare DB ----------
+# ------------------------------------------------------------
+# Inițializare DB (schema + seed minim)
+# ------------------------------------------------------------
 def init_db():
+    """
+    Creez tabelele dacă nu există și bag seed minim:
+    - users (admin/client)
+    - products
+    - orders (header) + order_items (linii)
+    - migrare safe pt. 'status' în orders, dacă lipsește
+    """
     conn = connect()
     c = conn.cursor()
 
-    # Utilizatori (admin / client)
+    # users: autentificare simplă (username = PK), rol fix (admin/client)
     c.execute("""
         CREATE TABLE IF NOT EXISTS users (
             username TEXT PRIMARY KEY,
@@ -25,7 +39,7 @@ def init_db():
         )
     """)
 
-    # Produse
+    # products: catalog cu disponibilitate on/off
     c.execute("""
         CREATE TABLE IF NOT EXISTS products (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,7 +50,7 @@ def init_db():
         )
     """)
 
-    # Comenzi (header)
+    # orders: antet comandă (sume + status)
     c.execute("""
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,13 +64,14 @@ def init_db():
         )
     """)
 
-    # Migrare safe pentru 'status' (în caz că tabela există deja fără această coloană)
+    # migrare defensivă: dacă 'status' nu e, îl adaug
     try:
         c.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'noua'")
     except sqlite3.OperationalError:
+        # coloana există deja -> ignor
         pass
 
-    # Linii comandă (items)
+    # order_items: liniile comenzii (stochez și numele/price ca să fie snapshot la momentul vânzării)
     c.execute("""
         CREATE TABLE IF NOT EXISTS order_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,11 +84,13 @@ def init_db():
         )
     """)
 
-    # Seed minim: admin + câteva produse demo
+    # seed minim: admin + câteva produse demo (doar dacă baza e goală)
     c.execute("SELECT COUNT(*) FROM users WHERE username='admin'")
     if c.fetchone()[0] == 0:
-        c.execute("INSERT INTO users(username,password,role) VALUES (?,?,?)",
-                  ("admin", "1234", "admin"))
+        c.execute(
+            "INSERT INTO users(username,password,role) VALUES (?,?,?)",
+            ("admin", "1234", "admin")
+        )
 
     c.execute("SELECT COUNT(*) FROM products")
     if c.fetchone()[0] == 0:
@@ -94,19 +111,33 @@ def init_db():
     conn.commit()
     conn.close()
 
-# ---------- Login ----------
+# ------------------------------------------------------------
+# Login
+# ------------------------------------------------------------
 def verify_login(username: str, password: str):
+    """
+    Verific credențialele. Returnez dict {username, role} sau None.
+    """
     conn = connect()
     c = conn.cursor()
-    c.execute("SELECT username, role FROM users WHERE username=? AND password=?", (username, password))
+    c.execute(
+        "SELECT username, role FROM users WHERE username=? AND password=?",
+        (username, password)
+    )
     row = c.fetchone()
     conn.close()
     if row:
         return {"username": row[0], "role": row[1]}
     return None
 
-# ---------- Produse ----------
+# ------------------------------------------------------------
+# Produse
+# ------------------------------------------------------------
 def fetch_products(only_available: bool = True) -> List[Dict[str, Any]]:
+    """
+    Lista de produse (filtrabilă după available).
+    - normalizez tipurile: price -> float, available -> bool
+    """
     conn = connect()
     c = conn.cursor()
     if only_available:
@@ -121,6 +152,9 @@ def fetch_products(only_available: bool = True) -> List[Dict[str, Any]]:
     ]
 
 def add_product(name: str, category: str, price: float, available: bool = True) -> int:
+    """
+    Adaug produs în catalog. Returnez id-ul nou.
+    """
     conn = connect()
     c = conn.cursor()
     c.execute(
@@ -133,6 +167,9 @@ def add_product(name: str, category: str, price: float, available: bool = True) 
     return pid
 
 def delete_product(product_id: int) -> None:
+    """
+    Șterg produsul după id.
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("DELETE FROM products WHERE id=?", (product_id,))
@@ -140,14 +177,25 @@ def delete_product(product_id: int) -> None:
     conn.close()
 
 def set_product_availability(product_id: int, available: bool) -> None:
+    """
+    Toggle disponibilitate (0/1) pentru produs.
+    """
     conn = connect()
     c = conn.cursor()
-    c.execute("UPDATE products SET available=? WHERE id=?", (1 if available else 0, product_id))
+    c.execute(
+        "UPDATE products SET available=? WHERE id=?",
+        (1 if available else 0, product_id)
+    )
     conn.commit()
     conn.close()
 
-# ---------- Utilizatori (clienți) ----------
+# ------------------------------------------------------------
+# Utilizatori (clienți)
+# ------------------------------------------------------------
 def create_client(username: str, password: str) -> None:
+    """
+    Creez cont de client (rol fix 'client').
+    """
     conn = connect()
     c = conn.cursor()
     c.execute(
@@ -158,6 +206,9 @@ def create_client(username: str, password: str) -> None:
     conn.close()
 
 def delete_client(username: str) -> None:
+    """
+    Șterg clientul după username (doar dacă are rol 'client').
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("DELETE FROM users WHERE username=? AND role='client'", (username,))
@@ -165,6 +216,9 @@ def delete_client(username: str) -> None:
     conn.close()
 
 def list_clients() -> List[str]:
+    """
+    Returnez lista de username-uri (clienți), ordonată alfabetic.
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("SELECT username FROM users WHERE role='client' ORDER BY username")
@@ -172,19 +226,30 @@ def list_clients() -> List[str]:
     conn.close()
     return [r[0] for r in rows]
 
-# ---------- Comenzi ----------
+# ------------------------------------------------------------
+# Comenzi
+# ------------------------------------------------------------
 def create_order(client_username: str, items: list, subtotal: float, tva: float, total: float,
                  created_at: str = None) -> int:
+    """
+    Creez comandă + linii:
+    - orders: client, date, sume, status implicit 'noua'
+    - order_items: snapshot produs (id opțional), nume, qty, price
+    Returnez order_id.
+    """
     if created_at is None:
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
     conn = connect()
     c = conn.cursor()
+
     c.execute(
         "INSERT INTO orders(client_username, created_at, subtotal, tva, total, status) VALUES (?,?,?,?,?,?)",
         (client_username, created_at, float(subtotal), float(tva), float(total), "noua")
     )
     order_id = c.lastrowid
 
+    # pregătesc liniile pentru executemany (performant și curat)
     rows = [
         (order_id, it.get("id"), it["name"], int(it["qty"]), float(it["price"]))
         for it in items
@@ -199,6 +264,9 @@ def create_order(client_username: str, items: list, subtotal: float, tva: float,
     return order_id
 
 def fetch_client_orders(username: str) -> List[Dict[str, Any]]:
+    """
+    Toate comenzile clientului (ultimele primele).
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("""
@@ -222,6 +290,9 @@ def fetch_client_orders(username: str) -> List[Dict[str, Any]]:
     ]
 
 def fetch_orders_by_username(username: str) -> List[Dict[str, Any]]:
+    """
+    Alias practic pentru listarea comenzilor unui user (format ușor diferit).
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("""
@@ -239,7 +310,11 @@ def fetch_orders_by_username(username: str) -> List[Dict[str, Any]]:
     ]
 
 def fetch_order_header(order_id: int) -> Dict[str, Any]:
-    """Headerul unei comenzi: id, client_username, created_at, subtotal, tva, total, status."""
+    """
+    Headerul unei comenzi:
+    id, client_username, created_at, subtotal, tva, total, status.
+    Returnez dict sau {} dacă nu există.
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("""
@@ -261,6 +336,9 @@ def fetch_order_header(order_id: int) -> Dict[str, Any]:
     }
 
 def update_order_status(order_id: int, status: str) -> None:
+    """
+    Schimb statusul comenzii ('noua', '...').
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("UPDATE orders SET status=? WHERE id=?", (status, order_id))
@@ -268,6 +346,9 @@ def update_order_status(order_id: int, status: str) -> None:
     conn.close()
 
 def update_order_totals(order_id: int, subtotal: float, tva: float, total: float) -> None:
+    """
+    Actualizez sumele unei comenzi (când ai recalculat în altă parte).
+    """
     conn = connect()
     c = conn.cursor()
     c.execute(
@@ -278,6 +359,9 @@ def update_order_totals(order_id: int, subtotal: float, tva: float, total: float
     conn.close()
 
 def fetch_order_items(order_id: int) -> List[Dict[str, Any]]:
+    """
+    Liniile comenzii, ordonate după id (asc).
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("""
@@ -300,6 +384,9 @@ def fetch_order_items(order_id: int) -> List[Dict[str, Any]]:
     ]
 
 def delete_order_item(order_item_id: int) -> None:
+    """
+    Șterg o linie de comandă după id.
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("DELETE FROM order_items WHERE id=?", (order_item_id,))
@@ -309,13 +396,14 @@ def delete_order_item(order_item_id: int) -> None:
 def replace_order_item_with_product(order_item_id: int, new_product_id: int,
                                     new_qty: Optional[int] = None) -> None:
     """
-    Înlocuiește linia de comandă cu produsul din catalog.
-    Dacă new_qty este specificat, actualizează și cantitatea.
+    Înlocuiesc linia de comandă cu un produs din catalog.
+    - iau nume/price actuale din products (snapshot corect)
+    - dacă dau new_qty, actualizez și cantitatea
     """
     conn = connect()
     c = conn.cursor()
 
-    # produs nou
+    # validez produsul nou + iau detaliile necesare
     c.execute("SELECT name, price FROM products WHERE id=?", (new_product_id,))
     row = c.fetchone()
     if not row:
@@ -340,15 +428,24 @@ def replace_order_item_with_product(order_item_id: int, new_product_id: int,
     conn.close()
 
 def recalc_order_totals(order_id: int, tva_rate: float = 0.21) -> None:
-    """Recalculează subtotal, TVA și total din liniile comenzii."""
+    """
+    Recalculez subtotal, TVA și total din liniile comenzii.
+    - subtotal = sum(qty * price)
+    - tva = subtotal * tva_rate (default 21%)
+    - total = subtotal + tva
+    """
     conn = connect()
     c = conn.cursor()
     c.execute("SELECT qty, price FROM order_items WHERE order_id=?", (order_id,))
     rows = c.fetchall()
+
     subtotal = round(sum(int(q) * float(p) for (q, p) in rows), 2)
     tva = round(subtotal * float(tva_rate), 2)
     total = round(subtotal + tva, 2)
-    c.execute("UPDATE orders SET subtotal=?, tva=?, total=? WHERE id=?",
-              (subtotal, tva, total, order_id))
+
+    c.execute(
+        "UPDATE orders SET subtotal=?, tva=?, total=? WHERE id=?",
+        (subtotal, tva, total, order_id)
+    )
     conn.commit()
     conn.close()
